@@ -12,6 +12,7 @@ import {
   isSignalingOriginAllowed
 } from "./origin-policy.ts";
 import { consumeFixedWindow } from "./rate-limit.ts";
+import { apiCorsHeaders } from "./http-cors.ts";
 import {
   createRoomInvite,
   inviteAuthOptionsFromEnv,
@@ -106,17 +107,32 @@ function requestPath(request: IncomingMessage): string {
 function sendJson(
   response: ServerResponse,
   status: number,
-  body: unknown
+  body: unknown,
+  headers: Record<string, string> = {}
 ): void {
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store"
+    "cache-control": "no-store",
+    ...headers
   });
   response.end(JSON.stringify(body));
 }
 
 const httpServer = createServer((request, response) => {
   const path = requestPath(request);
+  const apiPath = path === "/api/ice" || path === "/api/rooms";
+  const origin = requestOrigin(request);
+  const cors = apiPath ? apiCorsHeaders(origin, originPolicy) : {};
+
+  if (apiPath && request.method === "OPTIONS") {
+    if (origin && !isSignalingOriginAllowed(origin, originPolicy)) {
+      sendJson(response, 403, { error: "Origin is not allowed." });
+    } else {
+      response.writeHead(204, cors);
+      response.end();
+    }
+    return;
+  }
 
   if (request.method === "GET" && path === "/healthz") {
     sendJson(response, 200, { status: "ok" });
@@ -124,7 +140,6 @@ const httpServer = createServer((request, response) => {
   }
 
   if (request.method === "GET" && path === "/api/ice") {
-    const origin = requestOrigin(request);
     if (
       origin &&
       !isSignalingOriginAllowed(origin, originPolicy)
@@ -136,16 +151,15 @@ const httpServer = createServer((request, response) => {
     if (!turnOptions) {
       sendJson(response, 503, {
         error: "ICE credential service is not configured."
-      });
+      }, cors);
       return;
     }
 
-    sendJson(response, 200, createIceConfiguration(turnOptions));
+    sendJson(response, 200, createIceConfiguration(turnOptions), cors);
     return;
   }
 
   if (request.method === "POST" && path === "/api/rooms") {
-    const origin = requestOrigin(request);
     if (
       origin &&
       !isSignalingOriginAllowed(origin, originPolicy)
@@ -155,7 +169,7 @@ const httpServer = createServer((request, response) => {
     }
 
     if (!inviteAuthOptions) {
-      sendJson(response, 404, { error: "Room invitations are disabled." });
+      sendJson(response, 404, { error: "Room invitations are disabled." }, cors);
       return;
     }
 
@@ -170,7 +184,7 @@ const httpServer = createServer((request, response) => {
       expiresAt: new Date(
         created.payload.expiresAt * 1_000
       ).toISOString()
-    });
+    }, cors);
     return;
   }
 
