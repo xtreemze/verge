@@ -160,7 +160,6 @@ const httpServer = createServer((request, response) => {
   }
 
   if (request.method === "POST" && path === "/api/rooms") {
-    const origin = requestOrigin(request);
     if (
       origin &&
       !isSignalingOriginAllowed(origin, originPolicy)
