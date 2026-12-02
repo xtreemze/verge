@@ -1017,7 +1017,7 @@ export function App() {
                 <span>Video codecs: {codecs().join(", ") || "not detected"}</span>
                 <span>Audio: Opus preferred</span>
                 <span>Topology: {conference?.topology ?? "mesh"} · direct peer media</span>
-                <span>Signaling: {signalingUrl()}</span>
+                <span>Signaling: {initialStatus === "Ready" ? signalingUrl() : "not configured"}</span>
                 <span>ICE policy: {configuredIceTransportPolicy()}</span>
               </details>
               <p class="status" role="status" data-testid="conference-status">{status()}</p>
