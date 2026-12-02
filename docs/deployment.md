@@ -80,3 +80,39 @@ WebRTC encrypts media in transit. TURN relays encrypted WebRTC packets and does 
 - Do not expose a long-lived TURN username/password through `VITE_ICE_SERVERS_JSON` in production.
 - Back up Caddy's `caddy_data` volume if certificate/account continuity matters.
 - Monitor relay bandwidth: TURN traffic is the primary variable infrastructure cost for this P2P-first architecture.
+
+## GitHub Pages conference client
+
+The repository publishes the static conference application at
+`https://xtreemze.github.io/verge/app/`. GitHub Pages cannot host the
+WebSocket signaling service, invite API, or TURN relay.
+
+Run the production signaling/control plane at an external HTTPS origin,
+for example `https://meet.example.com`, then configure these **repository
+Actions variables** (not secrets):
+
+- `VERGE_SIGNALING_URL=wss://meet.example.com/ws`
+- `VERGE_ICE_CONFIG_URL=https://meet.example.com/api/ice`
+- `VERGE_ROOM_INVITE_URL=https://meet.example.com/api/rooms`
+
+Add `https://xtreemze.github.io` to the server's
+`VERGE_ALLOWED_ORIGINS` list, alongside any other trusted web origins.
+The signaling service now answers allowed cross-origin ICE GET and room
+creation POST requests with the corresponding CORS headers and handles
+allowed OPTIONS preflights. Unapproved origins remain rejected. Do not
+configure wildcard origin access.
+
+With no signaling URL configured, the Pages client explicitly reports
+that live conferencing is unavailable before requesting camera or
+microphone permission. This preserves static previews without
+misrepresenting the deployment as a functioning call service.
+
+The Pages build embeds only *public endpoint URLs*. Never configure
+signing secrets or static TURN credentials as GitHub Actions variables
+prefixed with `VERGE_` for the static bundle. Shared secrets remain
+server-side in the Docker deployment.
+
+After setting the variables, rerun the GitHub Pages workflow on `main`
+and certify two remote browsers over separate networks. Also verify the
+browser network panel for successful ICE and room API responses and a
+successful WSS connection. Only then mark the hosted deployment ready.
