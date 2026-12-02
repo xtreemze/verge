@@ -43,6 +43,7 @@ import {
   roomInviteEndpoint
 } from "./room-invite";
 import { sessionBootstrap } from "./session-bootstrap";
+import { resolveSignalingUrl } from "./signaling-endpoint";
 
 interface RemotePeer {
   peer: PeerSummary;
@@ -70,18 +71,11 @@ interface Download {
 }
 
 function signalingUrl(): string {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const configured = import.meta.env.VITE_SIGNALING_URL as
-    | string
-    | undefined;
-
-  if (configured) {
-    return configured.startsWith("/")
-      ? `${protocol}//${location.host}${configured}`
-      : configured;
-  }
-
-  return `${protocol}//${location.hostname}:8787`;
+  return resolveSignalingUrl(
+    import.meta.env.VITE_SIGNALING_URL as string | undefined,
+    location.href,
+    import.meta.env.VITE_REQUIRE_SIGNALING_URL === "1"
+  );
 }
 
 function configuredIceTransportPolicy(): RTCIceTransportPolicy {
@@ -150,7 +144,13 @@ export function App() {
   const [messageText, setMessageText] = createSignal("");
   const [connected, setConnected] = createSignal(false);
   const [joining, setJoining] = createSignal(false);
-  const [status, setStatus] = createSignal("Ready");
+  let initialStatus = "Ready";
+  try {
+    signalingUrl();
+  } catch (error) {
+    initialStatus = error instanceof Error ? error.message : "Signaling unavailable.";
+  }
+  const [status, setStatus] = createSignal(initialStatus);
   const [micEnabled, setMicEnabled] = createSignal(true);
   const [cameraEnabled, setCameraEnabled] = createSignal(true);
   const [screenSharing, setScreenSharing] = createSignal(false);
@@ -176,7 +176,7 @@ export function App() {
     console.info("[verge:diagnostics]", {
       secureContext,
       displayCaptureAvailable,
-      signalingUrl: signalingUrl(),
+      signalingUrl: initialStatus === "Ready" ? signalingUrl() : "not configured",
       userAgent: navigator.userAgent
     });
   }
@@ -270,6 +270,13 @@ export function App() {
       setStatus("Camera and microphone require HTTPS or localhost.");
       return;
     }
+    let endpoint: string;
+    try {
+      endpoint = signalingUrl();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Signaling unavailable.");
+      return;
+    }
 
     setJoining(true);
 
@@ -311,7 +318,7 @@ export function App() {
       const iceServers = await loadIceServers();
       conference = createConferenceTransport({
         topology: "mesh",
-        signalingUrl: signalingUrl(),
+        signalingUrl: endpoint,
         iceTransportPolicy: configuredIceTransportPolicy(),
         roomId: activeRoomId,
         displayName: displayName().trim(),
