@@ -22,6 +22,10 @@ export function resolveSignalingUrl(
   let endpoint: URL;
   try {
     endpoint = new URL(raw, page.origin);
+    if (raw.startsWith("/") && !raw.startsWith("//") && endpoint.origin === page.origin) {
+      if (page.protocol === "https:") endpoint.protocol = "wss:";
+      if (page.protocol === "http:") endpoint.protocol = "ws:";
+    }
   } catch {
     throw new Error("The signaling service URL is invalid.");
   }

@@ -3,6 +3,15 @@ import { isValidRoomId } from "@verge/protocol";
 import { sessionBootstrap } from "./session-bootstrap";
 
 describe("sessionBootstrap", () => {
+  it("keeps onboarding suggestions separate from requested rooms", () => {
+    expect(sessionBootstrap("?suggestedRoom=alpha")).toMatchObject({
+      roomId: "alpha", requestedRoom: false
+    });
+    expect(sessionBootstrap("?room=beta&suggestedRoom=alpha")).toMatchObject({
+      roomId: "beta", requestedRoom: true
+    });
+  });
+
   it("preserves a valid shared room, invite, and display name", () => {
     const roomId = "0123456789abcdef0123456789abcdef";
     expect(

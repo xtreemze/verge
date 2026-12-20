@@ -8,6 +8,13 @@ const policy = createSignalingOriginPolicy(
 );
 
 describe("API cross-origin response policy", () => {
+  it("ignores malformed and opaque origins even in development", () => {
+    const dev = createSignalingOriginPolicy(undefined, false);
+    for (const origin of ["null", "invalid", "file:///tmp", "https://a.test/path"]) {
+      expect(apiCorsHeaders(origin, dev)).toEqual({ vary: "Origin" });
+    }
+  });
+
   it("permits explicitly approved GitHub Pages origins", () => {
     expect(
       apiCorsHeaders("https://xtreemze.github.io", policy)

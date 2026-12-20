@@ -125,6 +125,8 @@ export function initializeOnboarding(): void {
     }
   }
 
+  let generatedRoom: string | undefined;
+
   function updateRoom(): void {
     if (!(roomInput instanceof HTMLInputElement)) return;
 
@@ -152,6 +154,7 @@ export function initializeOnboarding(): void {
     try {
       if (valid) {
         sessionStorage.setItem("verge-room", value);
+        sessionStorage.setItem("verge-generated", generatedRoom === value ? value : "");
       } else {
         sessionStorage.removeItem("verge-room");
       }
@@ -169,12 +172,16 @@ export function initializeOnboarding(): void {
           configuredAppUrl,
           window.location.href
         );
-        target.searchParams.set("room", value);
+        const generated = generatedRoom === value;
+        target.searchParams.delete(generated ? "room" : "suggestedRoom");
+        target.searchParams.set(generated ? "suggestedRoom" : "room", value);
         launch.href = target.toString();
         launch.hidden = false;
         openDevelopment.hidden = true;
         handoffStatus.textContent =
-          "Room code is ready to hand off to the configured Verge deployment.";
+          generated
+            ? "Protected deployments assign a new code. Share the invitation from Verge after joining."
+            : "Room code is ready to hand off to the configured Verge deployment.";
       } else if (configuredAppUrl) {
         launch.hidden = true;
         openDevelopment.hidden = true;
@@ -205,6 +212,17 @@ export function initializeOnboarding(): void {
           ? saved
           : createRoomIdSafely();
 
+    if (!(fromQuery && isValidRoomId(fromQuery))) {
+      if (!saved || !isValidRoomId(saved)) {
+        generatedRoom = initial;
+      } else {
+        try {
+          if (sessionStorage.getItem("verge-generated") === saved) generatedRoom = saved;
+        } catch {
+          // Treat an unverified saved code as an explicit room.
+        }
+      }
+    }
     roomInput.value = initial ?? "";
     roomInput.addEventListener("input", updateRoom);
     updateRoom();
@@ -223,6 +241,7 @@ export function initializeOnboarding(): void {
       return;
     }
 
+    generatedRoom = nextRoom;
     roomInput.value = nextRoom;
     updateRoom();
     roomInput.focus();
