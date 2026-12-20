@@ -12,6 +12,7 @@ export function sessionBootstrap(search: string): SessionBootstrap {
   const params = new URLSearchParams(search);
   const requestedRoom = params.get("room")?.trim() ?? "";
   const validRequestedRoom = isValidRoomId(requestedRoom);
+  const suggestedRoom = params.get("suggestedRoom")?.trim() ?? "";
   const displayName = params.get("name")?.trim() ?? "";
   const rawInvite = params.get("invite")?.trim() ?? "";
   const invite =
@@ -20,7 +21,9 @@ export function sessionBootstrap(search: string): SessionBootstrap {
       : "";
 
   return {
-    roomId: validRequestedRoom ? requestedRoom : createRoomId(),
+    roomId: validRequestedRoom
+      ? requestedRoom
+      : isValidRoomId(suggestedRoom) ? suggestedRoom : createRoomId(),
     displayName,
     invite,
     requestedRoom: validRequestedRoom,

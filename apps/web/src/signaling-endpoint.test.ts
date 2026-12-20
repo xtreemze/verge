@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { resolveSignalingUrl } from "./signaling-endpoint";
 
 describe("resolveSignalingUrl", () => {
+  it("resolves root-relative routes using the page transport", () => {
+    expect(resolveSignalingUrl("/ws?q=1", "https://a.test/app/")).toBe("wss://a.test/ws?q=1");
+    expect(resolveSignalingUrl("/ws", "http://localhost:9000")).toBe("ws://localhost:9000/ws");
+    expect(() => resolveSignalingUrl("//other.test/ws", "https://a.test")).toThrow();
+  });
+
   it("uses the local signaling port for localhost development", () => {
     expect(resolveSignalingUrl(undefined, "http://localhost:5173/")).toBe(
       "ws://localhost:8787"
